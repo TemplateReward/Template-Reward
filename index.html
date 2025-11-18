@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CapCut Mission Platform</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #eef1f5; }
+    .card { background: white; padding: 20px; border-radius: 16px; margin-bottom: 20px; box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+    button { padding: 10px 15px; border: none; background: #111; color: white; border-radius: 10px; font-size: 15px; }
+    button:hover { opacity: 0.8; cursor:pointer; }
+    input, textarea { width: 100%; padding: 12px; margin-top: 5px; margin-bottom: 15px; border-radius: 10px; border: 1px solid #bbb; }
+    h2 { margin-bottom: 10px; }
+    a { color: blue; }
+  </style>
+</head>
+<body>
+  <h2><b>CapCut Mission Platform</b></h2>
+  <p>Sistem misi template CapCut — versi static HTML (langsung siap upload GitHub).</p>
+
+  <div class="card" id="loginCard">
+    <h3>Login</h3>
+    <p>Masukkan username (gunakan <b>admin</b> untuk admin panel)</p>
+    <input id="username" placeholder="Masukkan username" />
+    <button onclick="login()">Masuk</button>
+  </div>
+
+  <div id="dashboard" style="display:none;">
+    <div class="card">
+      <h3>Halo, <span id="userLabel"></span> 👋</h3>
+      <p>Saldo Anda: <b id="saldoDisplay">0</b></p>
+      <button onclick="logout()">Logout</button>
+    </div>
+
+    <div class="card" id="missions">
+      <h3>Daftar Misi</h3>
+      <div id="missionList"></div>
+    </div>
+
+    <div class="card" id="adminPanel" style="display:none;">
+      <h3>Admin Panel</h3>
+      <h4>Tambah Misi Baru</h4>
+      <input id="misiTitle" placeholder="Judul misi" />
+      <textarea id="misiDesc" placeholder="Deskripsi misi"></textarea>
+      <button onclick="addMission()">Tambah Misi</button>
+      <hr><br>
+      <h4>Submission Pekerja</h4>
+      <div id="submissionList"></div>
+    </div>
+  </div>
+
+  <script>
+    let user = null;
+
+    function save() {
+      localStorage.setItem('missions', JSON.stringify(missions));
+      localStorage.setItem('submissions', JSON.stringify(submissions));
+      localStorage.setItem('saldo', JSON.stringify(saldo));
+    }
+
+    let missions = JSON.parse(localStorage.getItem('missions') || "[]");
+    let submissions = JSON.parse(localStorage.getItem('submissions') || "[]");
+    let saldo = JSON.parse(localStorage.getItem('saldo') || "{}");
+
+    function login() {
+      user = document.getElementById("username").value.trim();
+      if (!user) return alert("Isi username dulu");
+
+      document.getElementById("loginCard").style.display = "none";
+      document.getElementById("dashboard").style.display = "block";
+      document.getElementById("userLabel").innerText = user;
+      document.getElementById("saldoDisplay").innerText = saldo[user] || 0;
+
+      if (user === "admin") {
+        document.getElementById("adminPanel").style.display = "block";
+      }
+
+      loadMissions();
+      loadSubmissions();
+    }
+
+    function logout() {
+      location.reload();
+    }
+
+    function addMission() {
+      let title = document.getElementById("misiTitle").value.trim();
+      let desc = document.getElementById("misiDesc").value.trim();
+      if (!title) return alert("Judul wajib diisi");
+
+      missions.push({ id: Date.now(), title, desc });
+      save();
+      loadMissions();
+      alert("Misi berhasil ditambahkan");
+    }
+
+    function loadMissions() {
+      let box = document.getElementById("missionList");
+      box.innerHTML = "";
+
+      if (missions.length === 0) {
+        box.innerHTML = "<p>Belum ada misi.</p>";
+        return;
+      }
+
+      missions.forEach(m => {
+        box.innerHTML += `
+          <div class='card'>
+            <h4>${m.title}</h4>
+            <p>${m.desc}</p>
+            <button onclick="submitMission(${m.id})">Submit Bukti</button>
+          </div>`;
+      });
+    }
+
+    function submitMission(id) {
+      let link = prompt("Masukkan link video TikTok sebagai bukti");
+      if (!link) return;
+
+      submissions.push({ id: Date.now(), user, mission: id, link, status: "Pending" });
+      save();
+      alert("Bukti terkirim!");
+    }
+
+    function loadSubmissions() {
+      if (user !== "admin") return;
+
+      let box = document.getElementById("submissionList");
+      box.innerHTML = "";
+
+      if (submissions.length === 0) {
+        box.innerHTML = "<p>Belum ada submission.</p>";
+        return;
+      }
+
+      submissions.forEach(s => {
+        box.innerHTML += `
+          <div class='card'>
+            <p><b>User:</b> ${s.user}</p>
+            <p><b>Link:</b> <a href='${s.link}' target='_blank'>Buka</a></p>
+            <p><b>Status:</b> ${s.status}</p>
+            <button onclick="approve(${s.id})">Approve + Tambah Saldo</button>
+          </div>`;
+      });
+    }
+
+    function approve(id) {
+      let reward = prompt("Masukkan jumlah saldo yang ingin ditambahkan (misal: 5000)");
+      if (!reward || isNaN(reward)) return alert("Jumlah tidak valid");
+
+      let sub = submissions.find(s => s.id == id);
+      sub.status = "Approved";
+
+      saldo[sub.user] = (saldo[sub.user] || 0) + Number(reward);
+
+      save();
+      loadSubmissions();
+      alert("Submission berhasil di-approve & saldo ditambahkan");
+    }
+  </script>
+</body>
+</html>
